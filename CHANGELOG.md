@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.3.1 - 2026-12-01
+
+- Steadfast fraud check: all requests of one check share a 10 second budget
+  (5 seconds to connect), because callers may hold database locks meanwhile.
+- Steadfast fraud check: a refused login, an HTML page or any reply without both
+  counts is now an error. Before, it was read as 0 parcels (new customer) and cached.
+
 ## v1.3.0 - 2026-11-24
 
 - Pathao: `storeList()` returns every merchant store (all pages) in the same
