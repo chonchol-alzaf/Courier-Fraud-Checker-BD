@@ -49,9 +49,22 @@ class PathaoService implements ParcelServiceInterface
         $this->client_secret = config('bd-courier.pathao.outgoing.client_secret');
     }
 
+    /** Keep tokens separate per Pathao account and API URL so credential or mode changes cannot reuse another token. */
+    private function tokenCacheKey(): string
+    {
+        return 'pathao:access_token:'.hash('sha256', json_encode([
+            $this->base_url,
+            $this->client_id,
+            $this->username,
+            $this->client_secret,
+            $this->password,
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    /** Return a valid account-scoped token, requesting one when the cache has no token for these credentials. */
     private function issueToken(): string
     {
-        $cacheKey = 'pathao:access_token';
+        $cacheKey = $this->tokenCacheKey();
         $accessToken = Cache::get($cacheKey);
 
         if (is_string($accessToken) && $accessToken !== '') {
@@ -81,9 +94,10 @@ class PathaoService implements ParcelServiceInterface
             throw new CustomException('Pathao access token missing from response.', 500);
         }
 
-        $expiresIn = max((int) $response->json('expires_in', 0) - 200, 60);
-
-        Cache::put($cacheKey, $accessToken, now()->addSeconds($expiresIn));
+        $expiresIn = (int) $response->json('expires_in', 0);
+        if ($expiresIn > 0) {
+            Cache::put($cacheKey, $accessToken, max(1, $expiresIn - 60));
+        }
 
         return $accessToken;
     }
@@ -104,18 +118,34 @@ class PathaoService implements ParcelServiceInterface
         throw new CustomException($message, $code);
     }
 
+    /** Retry one rejected authorization with a fresh token while leaving other provider failures unchanged. */
     private function authorizedJsonRequest(string $method, string $uri, array $payload = []): Response
     {
-        $request = Http::withToken($this->issueToken())
-            ->withHeaders([
+        $method = strtolower($method);
+        if (! in_array($method, ['get', 'post'], true)) {
+            throw new \InvalidArgumentException("Unsupported Pathao request method [{$method}]");
+        }
+
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $token = $this->issueToken();
+            $request = Http::withToken($token)->withHeaders([
                 'Content-Type' => 'application/json; charset=UTF-8',
             ]);
+            $response = $method === 'get'
+                ? $request->get($this->base_url.$uri, $payload)
+                : $request->post($this->base_url.$uri, $payload);
 
-        return match (strtolower($method)) {
-            'get' => $request->get($this->base_url.$uri, $payload),
-            'post' => $request->post($this->base_url.$uri, $payload),
-            default => throw new \InvalidArgumentException("Unsupported Pathao request method [{$method}]"),
-        };
+            if ($response->status() !== 401 || $attempt === 1) {
+                return $response;
+            }
+
+            $cacheKey = $this->tokenCacheKey();
+            if (Cache::get($cacheKey) === $token) {
+                Cache::forget($cacheKey);
+            }
+        }
+
+        throw new \LogicException('Pathao authorization retry did not return a response.');
     }
 
     public function resolveLocationByArea(mixed $local_area_id, bool $throwIfNotFound = true): array
