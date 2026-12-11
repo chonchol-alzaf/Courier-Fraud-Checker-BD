@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.3.2 - 2026-12-12
+
+- Steadfast fraud check: reads the reply Steadfast sends since September 2026
+  (`delivery_ratio`, `cancellation_ratio`, `volume_range`, `volume_band`, with
+  `delivered_count` / `cancelled_count` null for most accounts). Without counts the
+  result is `data_type: rating` with `success_rate`, `cancel_rate`, `risk_level`,
+  `volume_range` and `volume_band`, and stays out of `totalSummary` like Pathao's.
+  Before, every lookup ended in "Unexpected response from the courier".
+- Steadfast fraud check: HTTP 429 (the account's fraud-search quota) is reported as
+  "Steadfast search limit reached for this account."
+
 ## v1.3.1 - 2026-12-01
 
 - Steadfast fraud check: all requests of one check share a 10 second budget

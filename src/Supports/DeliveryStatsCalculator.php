@@ -26,7 +26,7 @@ class DeliveryStatsCalculator
         ];
     }
 
-    private static function calculateRiskLevel(?float $rate): string
+    public static function calculateRiskLevel(?float $rate): string
     {
         if ($rate === null) {
             return RiskLevelResolver::get('NEW_CUSTOMER');
