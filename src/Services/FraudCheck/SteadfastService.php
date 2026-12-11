@@ -82,6 +82,11 @@ class SteadfastService implements FraudCheckServiceInterface
             return ['error' => self::LOGIN_FAILED];
         }
 
+        // Fraud searches have their own small per-account quota; past it Steadfast answers 429.
+        if ($result->status() === 429) {
+            return ['error' => 'Steadfast search limit reached for this account.'];
+        }
+
         if (! $result->successful()) {
 
             // fallback endpoint
@@ -99,19 +104,43 @@ class SteadfastService implements FraudCheckServiceInterface
         return self::statsFromPayload($result->json());
     }
 
-    /** Anything but real counts (an HTML page, an error body) is an error, never "0 parcels". */
+    /**
+     * Since September 2026 Steadfast answers with ratios and a volume band, and the parcel counts are null for
+     * most accounts. Counts are used when sent; otherwise the ratio is a rating without parcel totals, like
+     * Pathao's. Anything else (an HTML page, an error body) is an error, never "0 parcels".
+     */
     public static function statsFromPayload(mixed $data): array
     {
-        $delivered = is_array($data) ? ($data['total_delivered'] ?? null) : null;
-        $cancelled = is_array($data) ? ($data['total_cancelled'] ?? null) : null;
+        $data = is_array($data) ? $data : [];
+        $delivered = $data['delivered_count'] ?? $data['total_delivered'] ?? null;
+        $cancelled = $data['cancelled_count'] ?? $data['total_cancelled'] ?? null;
 
-        if (! is_numeric($delivered) || ! is_numeric($cancelled)) {
+        if (is_numeric($delivered) && is_numeric($cancelled)) {
+            return array_merge([
+                'data_type' => 'delivery',
+            ], DeliveryStatsCalculator::calculate(max(0, (int) $delivered), max(0, (int) $cancelled)));
+        }
+
+        $ratio = $data['delivery_ratio'] ?? null;
+        $cancelRatio = $data['cancellation_ratio'] ?? null;
+        $volume = $data['volume_range'] ?? null;
+
+        if (! array_key_exists('delivery_ratio', $data) || ($ratio !== null && (! is_numeric($ratio) || $ratio < 0 || $ratio > 100))) {
             return ['error' => 'Unexpected response from the courier'];
         }
 
-        return array_merge([
-            'data_type' => 'delivery',
-        ], DeliveryStatsCalculator::calculate(max(0, (int) $delivered), max(0, (int) $cancelled)));
+        // A ratio over no parcels is not a 0% customer.
+        $hasHistory = $ratio !== null && ! (is_numeric($volume) && (float) $volume === 0.0);
+        $rate = $hasHistory ? (float) $ratio : null;
+
+        return [
+            'data_type' => 'rating',
+            'success_rate' => $rate,
+            'cancel_rate' => $hasHistory && is_numeric($cancelRatio) ? (float) $cancelRatio : null,
+            'risk_level' => DeliveryStatsCalculator::calculateRiskLevel($rate),
+            'volume_range' => is_scalar($volume) ? (string) $volume : null,
+            'volume_band' => is_string($data['volume_band'] ?? null) ? $data['volume_band'] : null,
+        ];
     }
 
     /**
