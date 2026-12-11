@@ -10,8 +10,6 @@
   Before, every lookup ended in "Unexpected response from the courier".
 - Steadfast fraud check: HTTP 429 (the account's fraud-search quota) is reported as
   "Steadfast search limit reached for this account."
-- CarryBee fraud check: HTTP 404 (a phone CarryBee has never delivered to) is 0 parcels,
-  not an error. The parsing moved to `CarryBeeService::statsFromResponse()`.
 
 ## v1.3.1 - 2026-12-01
 

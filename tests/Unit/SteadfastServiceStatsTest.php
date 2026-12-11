@@ -44,6 +44,22 @@ class SteadfastServiceStatsTest extends TestCase
         ], $stats);
     }
 
+    /** Replies of the merchant panel's `/user/consignment/getbyphone/{phone}`, recorded 2026-12-12. */
+    public function test_panel_replies_with_volume_keep_their_ratio_even_at_zero(): void
+    {
+        $risky = SteadfastService::statsFromPayload([
+            'con' => null, 'delivery_ratio' => 9, 'cancellation_ratio' => 90, 'volume_band' => 'medium', 'volume_range' => '10+',
+            'delivered_count' => null, 'cancelled_count' => null, 'fraud_reports' => 4,
+        ]);
+        $allCancelled = SteadfastService::statsFromPayload([
+            'con' => null, 'delivery_ratio' => 0, 'cancellation_ratio' => 100, 'volume_band' => 'low', 'volume_range' => '5',
+            'delivered_count' => null, 'cancelled_count' => null, 'fraud_reports' => 0,
+        ]);
+
+        $this->assertSame([9.0, 'reject', '10+'], [$risky['success_rate'], $risky['risk_level'], $risky['volume_range']]);
+        $this->assertSame([0.0, 100.0, 'reject'], [$allCancelled['success_rate'], $allCancelled['cancel_rate'], $allCancelled['risk_level']]);
+    }
+
     public function test_counts_are_used_when_steadfast_sends_them_with_the_ratios(): void
     {
         $stats = SteadfastService::statsFromPayload(['delivery_ratio' => 75, 'delivered_count' => 3, 'cancelled_count' => 1]);

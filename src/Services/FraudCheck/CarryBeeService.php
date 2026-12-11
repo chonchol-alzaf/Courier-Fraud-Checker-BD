@@ -66,21 +66,14 @@ class CarryBeeService implements FraudCheckServiceInterface
                 ->get($this->successUrl.$phoneNumber);
         });
 
-        return self::statsFromResponse($response->status(), data_get($response->json(), 'data'));
-    }
-
-    /** @param  mixed  $data  the `data` object of the fraud-check response */
-    public static function statsFromResponse(int $status, mixed $data): array
-    {
-        // 404 is CarryBee's answer for a phone it has never delivered to: no history, not a failure.
-        if ($status === 404) {
-            $data = [];
-        } elseif ($status < 200 || $status >= 300) {
+        if (! $response->successful()) {
             return [
                 'error' => 'Failed to retrieve customer data',
-                'status' => $status,
+                'status' => $response->status(),
             ];
         }
+
+        $data = data_get($response->json(), 'data');
 
         $total = (int) ($data['total_order'] ?? 0);
         $cancel = (int) ($data['cancelled_order'] ?? 0);
