@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.3.2 - 2026-12-16
+
+- CarryBee fraud check: the lookup and login share a short budget (5 seconds to
+  connect, 10 to answer), because callers may hold database locks meanwhile.
+- CarryBee fraud check: a reply without both counts is now an error. Before, it was
+  read as 0 parcels (new customer).
+- CarryBee fraud check: the new `/customers/fraud-check?phone=` path (the old path
+  answers 400), and 404 "Customer not found" means no history, not a failure.
+- Pathao parcel: auth tokens scoped per account and refreshed once on rejection.
+
 ## v1.3.1 - 2026-12-01
 
 - Steadfast fraud check: all requests of one check share a 10 second budget
