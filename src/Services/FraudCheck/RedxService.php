@@ -43,7 +43,7 @@ class RedxService implements FraudCheckServiceInterface
      */
     protected function requestNewToken(): ?string
     {
-        $response = Http::timeout(10)
+        $response = Http::connectTimeout(3)->timeout(5)
             ->withHeaders([
                 'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
                 'Accept' => 'application/json, text/plain, */*',
@@ -66,7 +66,7 @@ class RedxService implements FraudCheckServiceInterface
 
         $response = $this->requestWithToken(function ($token) use ($queryPhone) {
 
-            return Http::timeout(10)
+            return Http::connectTimeout(3)->timeout(5)
                 ->withHeaders([
                     'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
                     'Accept' => 'application/json, text/plain, */*',

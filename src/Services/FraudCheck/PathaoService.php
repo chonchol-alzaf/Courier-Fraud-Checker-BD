@@ -35,7 +35,7 @@ class PathaoService implements FraudCheckServiceInterface
 
     protected function requestNewToken(): ?string
     {
-        $response = Http::timeout(10)->post(self::LOGIN_URL, [
+        $response = Http::connectTimeout(3)->timeout(5)->post(self::LOGIN_URL, [
             'username' => $this->username,
             'password' => $this->password,
         ]);
@@ -53,7 +53,7 @@ class PathaoService implements FraudCheckServiceInterface
 
         $response = $this->requestWithToken(function ($token) use ($phoneNumber) {
 
-            return Http::withToken($token)
+            return Http::connectTimeout(3)->timeout(5)->withToken($token)
                 ->post(self::SUCCESS_URL, [
                     'phone' => $phoneNumber,
                     'show_count' => true,

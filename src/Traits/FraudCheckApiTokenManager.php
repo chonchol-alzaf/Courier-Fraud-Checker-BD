@@ -2,6 +2,8 @@
 
 namespace Alzaf\BdCourier\Traits;
 
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 
 trait FraudCheckApiTokenManager
@@ -19,17 +21,20 @@ trait FraudCheckApiTokenManager
             return $token;
         }
 
-        $token = $this->requestNewToken();
+        // One login at a time: when the token expires, other requests wait for it instead of all logging in.
+        return Cache::lock($this->tokenCacheKey.':login', 15)->block(6, function () {
+            $token = Cache::get($this->tokenCacheKey) ?: $this->requestNewToken();
 
-        if ($token) {
-            Cache::put(
-                $this->tokenCacheKey,
-                $token,
-                now()->addMinutes($this->tokenCacheMinutes)
-            );
-        }
+            if ($token) {
+                Cache::put(
+                    $this->tokenCacheKey,
+                    $token,
+                    now()->addMinutes($this->tokenCacheMinutes)
+                );
+            }
 
-        return $token;
+            return $token;
+        });
     }
 
     /**
@@ -45,6 +50,7 @@ trait FraudCheckApiTokenManager
      */
     protected function requestWithToken(callable $callback)
     {
+        // Retry a rejected token only: a courier that does not answer is not asked twice.
         return retry(2, function () use ($callback) {
 
             $token = $this->getApiToken();
@@ -62,7 +68,7 @@ trait FraudCheckApiTokenManager
 
             return $response;
 
-        }, 200);
+        }, 200, fn (\Throwable $e) => ! $e instanceof ConnectionException && ! $e instanceof LockTimeoutException);
     }
 
     /**

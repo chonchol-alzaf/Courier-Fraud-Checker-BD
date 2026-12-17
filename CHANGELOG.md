@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.3.3 - 2026-12-17
+
+- Fraud check tokens (Pathao, RedX, CarryBee): when a token expires, one request logs
+  in and the others wait for its token (up to 6 seconds), instead of all logging in at once.
+- Fraud check: a courier that times out or cannot be reached is no longer asked a second
+  time; only a rejected token is retried.
+- Pathao and RedX fraud check: every request gets 3 seconds to connect and 5 to answer.
+  Pathao's lookup had no limit (Laravel's 30 second default).
+
 ## v1.3.2 - 2026-12-16
 
 - CarryBee fraud check: the lookup and login share a short budget (5 seconds to
