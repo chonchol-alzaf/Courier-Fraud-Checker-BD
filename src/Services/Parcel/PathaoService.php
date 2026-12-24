@@ -393,6 +393,7 @@ class PathaoService implements ParcelServiceInterface
             'item_type' => $data['item_type'] ?? null,
             'item_quantity' => $data['item_quantity'] ?? null,
             'item_weight' => $data['item_weight'] ?? null,
+            'item_description' => $data['item_description'] ?? null,
             'amount_to_collect' => $data['amount_to_collect'] ?? null,
         ]);
 

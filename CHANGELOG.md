@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.4 - 2026-12-24
+
+- Pathao parcel: `item_description` is sent when the caller gives one. Before, it was dropped.
+
 ## v1.3.3 - 2026-12-17
 
 - Fraud check tokens (Pathao, RedX, CarryBee): when a token expires, one request logs
